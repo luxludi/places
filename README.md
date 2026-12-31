@@ -20,13 +20,13 @@ names on each side; on smaller screens fewer labels may fit.
 
 ## GitHub Pages
 
-The site is static and can be served directly from the repository root, including
-under a GitHub Pages project subpath. In repository **Settings → Pages**, choose
-**Deploy from a branch**, select `main` and `/ (root)`, and save. Pages
-availability for a private repository depends on the account's plan and settings.
-Check the site's visibility before enabling it: publishing can make repository
-content publicly accessible. The relative asset paths also work on other static
-hosts.
+The site is static and works under a GitHub Pages project subpath. In repository
+**Settings → Pages**, choose **GitHub Actions** as the source. The
+`Deploy GitHub Pages` workflow publishes on pushes to `main` and can also be run
+manually from the Actions tab. Pages availability for a private repository
+depends on the account's plan and settings. Check the site's visibility before
+enabling it: publishing can make repository content publicly accessible. The
+relative asset paths also work on other static hosts.
 
 The optional grid divides longitude into 10-degree bands and latitude into 18
 equal increments of sine(latitude), producing 648 equal-surface-area cells.
