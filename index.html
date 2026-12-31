@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Places — coverage prototype</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="vendor/d3.min.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Places <span>coverage prototype</span></h1>
+    <p>A first look at settlement candidates, not a finished collection.</p>
+  </header>
+  <main>
+    <section class="map" aria-label="Interactive globe">
+      <canvas id="globe" aria-label="Globe showing candidate settlements"></canvas>
+      <div class="map-help">Drag to rotate · scroll or use buttons to zoom · select a dot for details</div>
+      <div class="zoom" aria-label="Zoom controls">
+        <button id="zoom-in" type="button" aria-label="Zoom in">+</button>
+        <button id="zoom-out" type="button" aria-label="Zoom out">−</button>
+        <button id="reset" type="button">Reset</button>
+      </div>
+    </section>
+    <aside>
+      <h2>Explore coverage</h2>
+      <label><input id="heat" type="checkbox"> Show equal-area grid</label>
+      <p class="hint">Each cell has equal surface area. Color shows candidate count, including crowded cells; oceans and uninhabited areas are expected to be empty.</p>
+      <div class="legend"><span>0</span><i></i><span>more places</span></div>
+      <div id="status" role="status">Loading candidates…</div>
+      <div id="details" aria-live="polite">Select a place to see its details.</div>
+      <h2>What’s included</h2>
+      <p>Natural Earth populated places only. Landmarks, heritage sites and photos are not yet included. Dots are thinned on screen; zoom in to reveal more.</p>
+      <p>Population values are source estimates with no consistently documented year or boundary. Do not treat them as current.</p>
+      <p><a href="README.md">Sources and limitations</a></p>
+    </aside>
+  </main>
+</body>
+</html>
