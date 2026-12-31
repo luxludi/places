@@ -17,6 +17,7 @@ aside { padding: 1.2rem; background: #1b2b35; border-left: 1px solid #30404c; fo
 h2 { font-size: 1rem; margin: 0 0 .7rem; }
 aside h2:not(:first-child) { margin-top: 1.4rem; }
 a { color: #90d8ee; }
+select { display: block; width: 100%; margin: .4rem 0 1rem; padding: .5rem; border: 1px solid #53707d; border-radius: .3rem; background: #263b48; color: white; }
 .legend { display: flex; align-items: center; gap: .5rem; font-size: .75rem; color: #b6cad2; margin: .8rem 0; }
 .legend i { width: 100px; height: 9px; background: linear-gradient(90deg, #324c55, #f8b650); }
 #status, #details { padding: .8rem 0; border-top: 1px solid #40525b; }

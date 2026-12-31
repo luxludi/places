@@ -1,9 +1,9 @@
 # Places: coverage prototype
 
-An initial, offline-capable globe for exploring whether a worldwide collection
-of approximately 10,000 places has useful geographic coverage. This is a
-candidate set, **not yet a curated collection**. It contains settlements only,
-so it cannot yet assess coverage of landmarks, natural sites or heritage sites.
+An offline-capable globe for exploring a provisional shortlist of 2,000 places.
+The shortlist is **not yet a photo-verified or manually curated collection**.
+It contains 1,979 settlements and 21 natural features. The original 7,342
+settlements remain available in the viewer for comparison.
 
 ## Run locally
 
@@ -17,6 +17,8 @@ The globe rotates once every 90 seconds; use Pause rotation to stop it. Rotation
 also pauses while dragging, and starts paused if the browser requests reduced
 motion. Up to 20 displayed dots nearest the center are labeled, with up to 10
 names on each side; on smaller screens fewer labels may fit.
+Switch between the shortlist and all settlements using the selector. The grid
+and counts reflect the selected dataset.
 
 ## GitHub Pages
 
@@ -38,6 +40,45 @@ fairness measure.
 
 ## Data and caveats
 
+`data/shortlist.csv` records the selection reason, place type, source URL and
+image verification status per candidate. To produce the current 2,000:
+
+1. Include all 200 Natural Earth national-capital-flagged settlements and
+   settlements with scale rank 0–4 (the source's broad-scale map priorities).
+2. Add named natural features with Wikidata IDs from the 1:110m elevation and
+   physical geography point layers, plus Mount Fuji, Uluru, Krakatoa and
+   Victoria Falls from the 1:10m layers. These are starting points, not a
+   complete list of natural wonders, and map-label coordinates may be approximate.
+3. Give each source country or territory up to two settlements if eligible
+   candidates exist. Fill the remaining places in scale-rank order, using
+   estimated population and a modest country-count penalty to break ties.
+   The latter two stages require a Wikidata ID to aid future research.
+
+The rules are reproducible heuristics, **not** measures of global importance,
+photographic quality or image availability. The source's capital flags and
+country classifications are not authoritative. Population figures are old
+and inconsistent, and geographic and population bias remains. All image
+statuses are `unverified`; a Wikidata ID does not guarantee a usable photograph.
+UNESCO sites, architecture and image licensing remain future work. Names and
+coordinates should be reviewed before a final collection is assembled.
+The `country` field holds the source's region instead of a country for natural
+features; it is not a geopolitical classification.
+`data/nearby-review.csv` flags pairs within 5 km for manual review; proximity
+does not imply the places should be merged. Regenerate it with
+`python3 tools/nearby_places.py`.
+
+To regenerate the shortlist alongside the existing populated-places download:
+
+```sh
+BASE=https://raw.githubusercontent.com/nvkelso/natural-earth-vector/ca96624a56bd078437bca8184e78163e5039ad19/geojson
+curl -L -o /tmp/ne-places.geojson "$BASE/ne_10m_populated_places.geojson"
+curl -L -o /tmp/ne-elevation.geojson "$BASE/ne_110m_geography_regions_elevation_points.geojson"
+curl -L -o /tmp/ne-geography.geojson "$BASE/ne_110m_geography_regions_points.geojson"
+curl -L -o /tmp/ne-elevation-10m.geojson "$BASE/ne_10m_geography_regions_elevation_points.geojson"
+curl -L -o /tmp/ne-geography-10m.geojson "$BASE/ne_10m_geography_regions_points.geojson"
+python3 tools/build_shortlist.py /tmp/ne-places.geojson /tmp/ne-elevation.geojson /tmp/ne-geography.geojson /tmp/ne-elevation-10m.geojson /tmp/ne-geography-10m.geojson
+```
+
 `data/places.csv` contains 7,342 Natural Earth 1:10m populated-place records.
 Every row is a candidate; `natural_earth_id` identifies the source record,
 while `wikidata_id` is the source's suggested Wikidata match when available.
@@ -49,7 +90,7 @@ figure. Empty population fields are unknown. `capital` is the source's
 Country names reflect the source's classifications.
 
 Natural Earth is public domain: [terms of use](https://www.naturalearthdata.com/about/terms-of-use/).
-Both the populated places and 1:110m land basemap were taken from
+The populated places, natural feature layers and 1:110m land basemap were taken from
 [natural-earth-vector](https://github.com/nvkelso/natural-earth-vector) at
 revision `ca96624a56bd078437bca8184e78163e5039ad19`. To regenerate the CSV:
 

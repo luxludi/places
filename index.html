@@ -11,7 +11,7 @@
 <body>
   <header>
     <h1>Places <span>coverage prototype</span></h1>
-    <p>A first look at settlement candidates, not a finished collection.</p>
+    <p>A provisional shortlist of significant places, not a finished collection.</p>
   </header>
   <main>
     <section class="map" aria-label="Interactive globe">
@@ -26,13 +26,18 @@
     </section>
     <aside>
       <h2>Explore coverage</h2>
+      <label for="dataset">Places to show</label>
+      <select id="dataset">
+        <option value="shortlist">Shortlist (2,000)</option>
+        <option value="all">All settlements (7,342)</option>
+      </select>
       <label><input id="heat" type="checkbox"> Show equal-area grid</label>
       <p class="hint">Each cell has equal surface area. Color shows candidate count, including crowded cells; oceans and uninhabited areas are expected to be empty.</p>
       <div class="legend"><span>0</span><i></i><span>more places</span></div>
       <div id="status" role="status">Loading candidates…</div>
       <div id="details" aria-live="polite">Select a place to see its details.</div>
       <h2>What’s included</h2>
-      <p>Natural Earth populated places only. Landmarks, heritage sites and photos are not yet included. Dots are thinned on screen; zoom in to reveal more. Up to 20 visible places closest to the center are labeled.</p>
+      <p>The shortlist includes settlements and a small set of natural features. Heritage sites and photos have not yet been imported; image availability and quality are unverified. Dots are thinned on screen; zoom in to reveal more. Up to 20 visible places closest to the center are labeled.</p>
       <p>Population values are source estimates with no consistently documented year or boundary. Do not treat them as current.</p>
       <p><a href="https://github.com/luxludi/places#readme">Sources and limitations</a></p>
     </aside>

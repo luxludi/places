@@ -5,12 +5,14 @@ const context = canvas.getContext("2d");
 const status = document.querySelector("#status");
 const details = document.querySelector("#details");
 const heat = document.querySelector("#heat");
+const dataset = document.querySelector("#dataset");
 const rotationButton = document.querySelector("#rotation");
 const projection = d3.geoOrthographic().clipAngle(90);
 const path = d3.geoPath(projection, context);
 const sphere = { type: "Sphere" };
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 let places = [], land, cells = [], visible = [], scaleFactor = 1, rotation = [-10, -20, 0];
+let datasets = {};
 let width, height, radius, gutter, pointer;
 let paused = reducedMotion.matches, lastFrame, lastDraw = 0;
 
@@ -96,7 +98,7 @@ function draw() {
   }
   context.restore();
   drawLabels();
-  const message = `${places.length.toLocaleString()} candidates · ${visible.length.toLocaleString()} dots shown in this view`;
+  const message = `${places.length.toLocaleString()} ${dataset.value === "shortlist" ? "shortlist" : "settlement"} candidates · ${visible.length.toLocaleString()} dots shown in this view`;
   if (status.textContent !== message) status.textContent = message;
 }
 
@@ -163,8 +165,13 @@ function showPlace(p) {
   location.textContent = `${p.country} · ${p.latitude.toFixed(3)}, ${p.longitude.toFixed(3)}`;
   details.append(location);
   const population = document.createElement("div");
-  population.textContent = p.population ? `Population estimate: ${p.population.toLocaleString()} (year unknown)` : "Population estimate unavailable";
+  population.textContent = p.type !== "settlement" ? `Type: ${p.type}` : p.population ? `Population estimate: ${p.population.toLocaleString()} (year unknown)` : "Population estimate unavailable";
   details.append(population);
+  if (p.reason) {
+    const note = document.createElement("div");
+    note.textContent = `Selection: ${p.reason.replaceAll("_", " ")}. Image not yet verified.`;
+    details.append(note);
+  }
   if (p.wikidata && /^Q[1-9]\d*$/.test(p.wikidata)) {
     const link = document.createElement("a");
     link.href = `https://www.wikidata.org/wiki/${p.wikidata}`;
@@ -211,15 +218,27 @@ document.querySelector("#reset").addEventListener("click", () => { scaleFactor =
 rotationButton.addEventListener("click", () => { paused = !paused; updateRotationButton(); });
 document.addEventListener("visibilitychange", () => { lastFrame = undefined; });
 heat.addEventListener("change", draw);
+dataset.addEventListener("change", () => {
+  places = datasets[dataset.value];
+  cells = makeCells();
+  details.textContent = "Select a place to see its details.";
+  draw();
+});
 window.addEventListener("resize", resize);
 
-Promise.all([d3.csv("data/places.csv"), d3.json("data/land.geojson")]).then(([rows, geometry]) => {
-  places = rows.map(row => ({
+function preparePlaces(rows) {
+  return rows.map(row => ({
     name: row.name, country: row.country, wikidata: row.wikidata_id,
     latitude: Number(row.latitude), longitude: Number(row.longitude),
     population: Number(row.population_estimate), capital: row.capital === "1",
-    rank: Number(row.label_rank),
+    rank: Number(row.label_rank), type: row.place_type || "settlement",
+    reason: row.selection_reason || "",
   })).sort((a, b) => Number(b.capital) - Number(a.capital) || a.rank - b.rank || b.population - a.population || a.name.localeCompare(b.name));
+}
+
+Promise.all([d3.csv("data/places.csv"), d3.csv("data/shortlist.csv"), d3.json("data/land.geojson")]).then(([allRows, shortlistRows, geometry]) => {
+  datasets = { all: preparePlaces(allRows), shortlist: preparePlaces(shortlistRows) };
+  places = datasets[dataset.value];
   land = geometry;
   cells = makeCells();
   resize();
