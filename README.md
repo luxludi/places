@@ -13,6 +13,20 @@ checkout. Drag the globe, scroll or use the buttons to zoom, and click a dot for
 its details. Dots are screen-space thinned, prioritizing capitals and the
 source's label ranks; zoom in to see more. The count shown is the number of
 dots rendered, not the number of candidates in the visible hemisphere.
+The globe rotates once every 90 seconds; use Pause rotation to stop it. Rotation
+also pauses while dragging, and starts paused if the browser requests reduced
+motion. Up to 20 displayed dots nearest the center are labeled, with up to 10
+names on each side; on smaller screens fewer labels may fit.
+
+## GitHub Pages
+
+The site is static and can be served directly from the repository root, including
+under a GitHub Pages project subpath. In repository **Settings → Pages**, choose
+**Deploy from a branch**, select `main` and `/ (root)`, and save. Pages
+availability for a private repository depends on the account's plan and settings.
+Check the site's visibility before enabling it: publishing can make repository
+content publicly accessible. The relative asset paths also work on other static
+hosts.
 
 The optional grid divides longitude into 10-degree bands and latitude into 18
 equal increments of sine(latitude), producing 648 equal-surface-area cells.
