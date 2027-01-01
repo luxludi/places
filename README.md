@@ -20,6 +20,30 @@ names on each side; on smaller screens fewer labels may fit.
 Switch between the shortlist and all settlements using the selector. The grid
 and counts reflect the selected dataset.
 
+## Image collection
+
+Run the **Collect images** workflow from the Actions tab (or
+`python3 tools/collect_images.py`, which needs Pillow). It takes the gallery
+thumbnails on a Commons page and reads each file's metadata through the Commons
+API. The workflow commits `data/images.csv` and `images/` to the
+`image-review` branch, not `main`.
+
+Images are scaled to at most 640 pixels high, never upscaled and not yet
+cropped, so panoramas are wider than 960. `original_*` columns describe the
+Commons file and `modified_*` the saved copy. `location_status` is:
+
+- `located`: has coordinates; `place_id` is filled if a known place matches.
+- `needs_review`: no coordinates; guessed from place and country names.
+- `needs_location`: unusable until a location is added.
+
+To add a location by hand, set `latitude`, `longitude`,
+`location_source=manual` and `location_status=reviewed`. Reruns keep manual
+locations, `image_quality` and `notes`. Reuse must follow each row's license,
+including creator credit and noting modifications.
+
+`data/shortlist.csv` has empty `noteworthy` and `importance` columns for later
+curation; rebuilding the shortlist keeps their values.
+
 ## GitHub Pages
 
 The site is static and works under a GitHub Pages project subpath. In repository

@@ -15,13 +15,31 @@ FIELDS = [
     "natural_earth_id", "wikidata_id", "name", "country", "latitude",
     "longitude", "population_estimate", "capital", "label_rank", "place_type",
     "scale_rank", "selection_reason", "source_url", "image_status",
+    "noteworthy", "importance",
 ]
+CURATED_FIELDS = ("noteworthy", "importance")
 ADDITIONAL_NATURAL_IDS = {"Q39231", "Q33910", "Q82613", "Q43278"}
 
 
 def load_features(path):
     with path.open(encoding="utf-8") as file:
         return json.load(file)["features"]
+
+
+def keep_curated(rows, existing_path):
+    """Carry hand-entered values across a rebuild."""
+    existing = {}
+    if existing_path.exists():
+        with existing_path.open(encoding="utf-8", newline="") as file:
+            existing = {row["natural_earth_id"]: row for row in csv.DictReader(file)}
+    result = []
+    for row in rows:
+        old = existing.pop(row["natural_earth_id"], {})
+        result.append({**row, **{field: old.get(field) or "" for field in CURATED_FIELDS}})
+    dropped = [key for key, old in existing.items() if any(old.get(f) for f in CURATED_FIELDS)]
+    if dropped:
+        raise ValueError(f"Rebuild would drop curated values for IDs: {', '.join(dropped)}")
+    return result
 
 
 def natural_candidates(features, source_file):
@@ -145,6 +163,7 @@ def main():
         raise ValueError("Selected natural features missing or duplicated in source")
     natural += [{**p, "selection_reason": "notable_natural_feature_10m"} for p in additions]
     result = shortlist(settlement_candidates(load_features(args.populated_places)), natural)
+    result = keep_curated(result, args.output)
     with args.output.open("w", encoding="utf-8", newline="") as file:
         writer = csv.DictWriter(file, fieldnames=FIELDS, lineterminator="\n")
         writer.writeheader()

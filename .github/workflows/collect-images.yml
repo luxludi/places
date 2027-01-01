@@ -1,0 +1,56 @@
+name: Collect images
+
+on:
+  workflow_dispatch:
+    inputs:
+      page:
+        description: Commons gallery page title
+        default: Commons:Featured_pictures/Places/Settlements
+        required: true
+      limit:
+        description: Maximum images (0 for all)
+        default: "0"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: collect-images
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Switch to the review branch
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if git rev-parse --verify --quiet origin/image-review >/dev/null; then
+            git switch image-review
+            git merge --no-edit "$GITHUB_SHA"
+          else
+            git switch -c image-review
+          fi
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Pillow
+        run: pip install pillow==13.0.0
+      - name: Collect images
+        env:
+          PAGE: ${{ inputs.page }}
+          LIMIT: ${{ inputs.limit }}
+        run: python -u tools/collect_images.py --page "$PAGE" --limit "$LIMIT"
+      - name: Commit results
+        run: |
+          git add data/images.csv images
+          git diff --cached --quiet || git commit -m "Collect images from Commons"
+          git push origin image-review
