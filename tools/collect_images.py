@@ -31,7 +31,8 @@ MINIMUM_HEIGHT = 480
 STANDARD_WIDTHS = (330, 500, 960, 1280, 1920, 3840)
 FIELDS = [
     "file_title", "local_file", "source_page", "original_url", "creator",
-    "credit", "license", "license_url", "attribution_required", "modifications",
+    "attribution", "uploader", "credit", "license", "license_url", "attribution_required",
+    "modifications",
     "description", "latitude", "longitude", "location_source", "place_id",
     "place_name", "country", "match_method", "distance_km", "location_status",
     "original_width", "original_height", "original_bytes", "modified_width",
@@ -114,7 +115,7 @@ def file_metadata(titles):
         batch = titles[start:start + 25]
         params = {
             "action": "query", "titles": "|".join(batch), "redirects": 1,
-            "prop": "imageinfo|coordinates", "iiprop": "url|size|extmetadata",
+            "prop": "imageinfo|coordinates", "iiprop": "url|size|user|extmetadata",
             "iiextmetadatalanguage": "en", "coprop": "type", "coprimary": "all",
             "colimit": "max",
         }
@@ -146,6 +147,7 @@ def file_metadata(titles):
 def plain(value):
     text = re.sub(r"<(style|script)\b.*?</\1>", " ", str(value or ""), flags=re.S | re.I)
     text = html.unescape(re.sub(r"<[^>]+>", " ", text))
+    text = re.sub(r"[\w.+-]+@[\w-]+(\.[\w-]+)+", "[email removed]", text)
     return " ".join(text.split())
 
 
@@ -271,6 +273,7 @@ def build_row(title, page, places):
     row.update({
         "file_title": title, "source_page": info["descriptionurl"], "original_url": info["url"],
         "creator": meta.get("Artist", ""), "credit": meta.get("Credit", ""),
+        "attribution": meta.get("Attribution", ""), "uploader": info.get("user", ""),
         "license": meta.get("LicenseShortName", ""), "license_url": meta.get("LicenseUrl", ""),
         "attribution_required": meta.get("AttributionRequired", ""),
         "description": meta.get("ImageDescription", "")[:600],
