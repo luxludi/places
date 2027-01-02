@@ -401,13 +401,18 @@ def main():
     parser.add_argument("--limit", type=int, default=0, help="0 means every image")
     args = parser.parse_args()
 
-    parsed = api(action="parse", page=args.page, prop="text", redirects=1)
-    titles = gallery_titles(parsed["parse"]["text"])
-    print(f"Found {len(titles)} gallery images on {args.page}")
+    sites = {}
+    if args.page.startswith(HERITAGE_PREFIX):
+        sites = site_candidates(args.page, args.limit)
+        titles = list(sites)
+    else:
+        parsed = api(action="parse", page=args.page, prop="text", redirects=1)
+        titles = gallery_titles(parsed["parse"]["text"])
+        print(f"Found {len(titles)} gallery images on {args.page}")
+        if args.limit:
+            titles = titles[:args.limit]
     if not titles:
-        raise SystemExit("No gallery images found")
-    if args.limit:
-        titles = titles[:args.limit]
+        raise SystemExit("No images found")
 
     places = load_places([ROOT / "data" / "shortlist.csv", ROOT / "data" / "places.csv"])
     output = ROOT / "data" / "images.csv"
@@ -417,8 +422,20 @@ def main():
     failures = []
     for number, (title, page) in enumerate(file_metadata(titles).items(), 1):
         try:
+            if "imageinfo" not in page:
+                print(f"SKIPPED {title}: not on Commons (likely non-free)")
+                continue
             info = {**page["imageinfo"][0], "title": page["title"]}
-            row = merge_manual(build_row(title, page, places), rows.get(title))
+            row = build_row(title, page, places)
+            if not usable_license(row["license"]):
+                print(f"SKIPPED {title}: licence '{row['license']}'")
+                continue
+            if info["height"] < MINIMUM_HEIGHT:
+                print(f"SKIPPED {title}: only {info['height']} high")
+                continue
+            if title in sites:
+                row = apply_site(row, sites[title], places)
+            row = merge_manual(row, rows.get(title))
             name = local_name(title)
             destination = folder / name
             if destination.exists():
