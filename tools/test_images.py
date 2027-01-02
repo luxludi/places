@@ -3,8 +3,8 @@ import unittest
 from pathlib import Path
 
 from build_shortlist import keep_curated
-from collect_images import (apply_capital, capital_rows, gallery_titles, locate, merge_manual,
-                            normalise, place_text, usable_license)
+from collect_images import (apply_capital, capital_rows, gallery_titles, largest_city_rows, locate,
+                            merge_manual, normalise, place_text, usable_license)
 from heritage import parse_sites
 
 
@@ -80,6 +80,17 @@ class ImageTests(unittest.TestCase):
         self.assertIn("Commons coordinates", result["notes"])
         capital["coordinates"] = None
         self.assertEqual(apply_capital(row, capital, PLACES)["location_status"], "needs_coordinates")
+
+    def test_largest_cities_table(self):
+        row = ('<tr><th><a href="/wiki/Jakarta">Jakarta</a></th><td>Indonesia</td>'
+               '<td>41,913,860<sup>[1]</sup></td><td>Special region</td></tr>')
+        page = ('<table class="wikitable"><tr><th>City</th><th>Country</th>'
+                '<th>UN population</th></tr>' + row * 50 + '</table>')
+        cities = largest_city_rows(page)
+        self.assertEqual(len(cities), 50)
+        self.assertEqual(cities[0], {"name": "Jakarta", "country": "Indonesia", "article": "Jakarta"})
+        with self.assertRaises(ValueError):
+            largest_city_rows(page.replace("41,913,860", "4,000"))
 
     def test_rerun_keeps_manual_values(self):
         row = merge_manual({"latitude": 1, "image_quality": ""},
