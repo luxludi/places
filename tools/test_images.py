@@ -3,7 +3,9 @@ import unittest
 from pathlib import Path
 
 from build_shortlist import keep_curated
-from collect_images import gallery_titles, locate, merge_manual, normalise
+from collect_images import (gallery_titles, locate, merge_manual, normalise, place_text,
+                            usable_license)
+from heritage import parse_sites
 
 
 def place(identifier, name, country, lat, lon, population=0):
@@ -33,6 +35,25 @@ class ImageTests(unittest.TestCase):
         self.assertEqual(locate(PLACES, None, "Paris at night", "")["location_status"], "needs_location")
         match = locate(PLACES, None, "Paris at night", "Texas, USA")
         self.assertEqual((match["place_id"], match["location_status"]), ("3", "needs_review"))
+
+    def test_license_and_stated_place(self):
+        self.assertTrue(usable_license("CC BY-SA 4.0"))
+        for name in ("CC BY-ND 2.0", "CC BY-NC-SA 3.0", ""):
+            self.assertFalse(usable_license(name))
+        self.assertEqual(place_text("Ground in Kishtwar, Jammu, India (crop)", {normalise("India")}),
+                         "Jammu, India")
+
+    def test_site_table(self):
+        page = ('<table class="wikitable"><tr><td>intro</td></tr></table>'
+                '<h2 id="World_Heritage_Sites">x</h2><table class="wikitable">'
+                '<tr><th>Site</th><th>Image</th><th>Location (region)</th></tr>'
+                '<tr><th><a href="/wiki/Kizhi_Pogost">Kizhi Pogost</a><sup>[1]</sup></th>'
+                '<td><a href="/wiki/File:Kizhi.jpg"><img></a></td><td>Karelia<br>'
+                '<span class="geo-inline"><span class="geo">62.07; 35.22</span></span></td></tr></table>'
+                '<table class="wikitable"><tr><th>Tentative</th></tr></table>')
+        self.assertEqual(parse_sites(page), [{
+            "name": "Kizhi Pogost", "article": "Kizhi Pogost", "image": "File:Kizhi.jpg",
+            "location": "Karelia", "coordinates": (62.07, 35.22)}])
 
     def test_rerun_keeps_manual_values(self):
         row = merge_manual({"latitude": 1, "image_quality": ""},

@@ -21,8 +21,12 @@ import urllib.request
 from html.parser import HTMLParser
 from pathlib import Path
 
+from heritage import is_photo, parse_sites
+
 ROOT = Path(__file__).resolve().parent.parent
 API = "https://commons.wikimedia.org/w/api.php"
+WIKIPEDIA_API = "https://en.wikipedia.org/w/api.php"
+HERITAGE_PREFIX = "List_of_World_Heritage_Sites_in_"
 USER_AGENT = "places-collector/0.1 (https://github.com/luxludi/places)"
 DEFAULT_PAGE = "Commons:Featured_pictures/Places/Settlements"
 TARGET_HEIGHT = 640
@@ -36,7 +40,8 @@ FIELDS = [
     "description", "latitude", "longitude", "location_source", "place_id",
     "place_name", "country", "match_method", "distance_km", "location_status",
     "original_width", "original_height", "original_bytes", "modified_width",
-    "modified_height", "modified_bytes", "image_quality", "notes",
+    "modified_height", "modified_bytes", "image_quality", "notes", "site_name",
+    "location_text",
 ]
 MANUAL_LOCATION_FIELDS = (
     "latitude", "longitude", "location_source", "place_id", "place_name",
@@ -96,32 +101,27 @@ def fetch(url, attempts=5):
             time.sleep(5 * 2 ** attempt)
 
 
-def api(**params):
+def api(endpoint=API, **params):
     query = urllib.parse.urlencode({**params, "format": "json", "formatversion": 2, "maxlag": 5})
     for attempt in range(5):
-        data = json.loads(fetch(f"{API}?{query}"))
+        data = json.loads(fetch(f"{endpoint}?{query}"))
         if data.get("error", {}).get("code") != "maxlag":
             break
         time.sleep(5 * (attempt + 1))
     if "error" in data:
-        raise RuntimeError(f"Commons API error: {data['error']}")
+        raise RuntimeError(f"API error: {data['error']}")
     return data
 
 
-def file_metadata(titles):
+def query_pages(titles, endpoint=API, **props):
     """Return {requested title: page data}, following API continuation."""
     result = {}
     for start in range(0, len(titles), 25):
         batch = titles[start:start + 25]
-        params = {
-            "action": "query", "titles": "|".join(batch), "redirects": 1,
-            "prop": "imageinfo|coordinates", "iiprop": "url|size|user|extmetadata",
-            "iiextmetadatalanguage": "en", "coprop": "type", "coprimary": "all",
-            "colimit": "max",
-        }
+        params = {"action": "query", "titles": "|".join(batch), "redirects": 1, **props}
         pages, aliases, extra = {}, {}, {}
         while True:
-            data = api(**params, **extra)
+            data = api(endpoint, **params, **extra)
             query = data["query"]
             for change in query.get("normalized", []) + query.get("redirects", []):
                 aliases[change["from"]] = change["to"]
@@ -142,6 +142,81 @@ def file_metadata(titles):
             result[title] = pages.get(resolved, {})
         time.sleep(1)
     return result
+
+
+def file_metadata(titles):
+    return query_pages(
+        titles, prop="imageinfo|coordinates", iiprop="url|size|user|extmetadata",
+        iiextmetadatalanguage="en", coprop="type", coprimary="all", colimit="max",
+    )
+
+
+def usable_license(license_name):
+    """Allow free licences that permit cropping; ND and NC are excluded."""
+    text = license_name.casefold()
+    if re.search(r"\b(nd|nc)\b", text):
+        return False
+    return text.startswith(("cc by", "cc-by", "cc0", "cc-zero", "public domain", "pd", "fal",
+                            "gfdl", "attribution", "copyrighted free use"))
+
+
+def place_text(title_text, countries):
+    """Return "<place>, <country>" when a title states one."""
+    parts = [re.sub(r"\(.*?\)|\d{4}.*", "", part).strip() for part in title_text.split(",")]
+    for place, country in zip(parts, parts[1:]):
+        if place and normalise(country) in countries:
+            return f"{place}, {country}"
+    return ""
+
+
+def site_candidates(page, limit=0):
+    """Return ({file title: site}) for the table photo and article photo of each site."""
+    parsed = api(WIKIPEDIA_API, action="parse", page=page, prop="text", redirects=1)
+    sites = parse_sites(parsed["parse"]["text"])
+    print(f"Found {len(sites)} sites on {page}")
+    if not sites:
+        raise SystemExit("No site table found")
+    if limit:
+        sites = sites[:limit]
+    articles = query_pages(
+        [s["article"] for s in sites if s["article"]], WIKIPEDIA_API,
+        prop="coordinates|pageimages", piprop="name", pilimit="max", colimit="max",
+    )
+    country = page.split(HERITAGE_PREFIX, 1)[1].replace("_", " ").removeprefix("the ")
+    candidates = {}
+    for site in sites:
+        article = articles.get(site["article"], {})
+        coordinates, source = site["coordinates"], "wikipedia_table_coordinates"
+        if article.get("coordinates"):
+            point = article["coordinates"][0]
+            coordinates, source = (point["lat"], point["lon"]), "wikipedia_article_coordinates"
+        lead = article.get("pageimage", "").replace("_", " ")
+        lead = f"File:{lead}" if lead and is_photo(lead) else ""
+        details = {
+            "name": site["name"], "country": country, "coordinates": coordinates, "source": source,
+            "location_text": ", ".join(filter(None, (site["location"] or site["name"], country))),
+        }
+        titles = [title for title in (site["image"], lead) if title]
+        print(f"  {site['name']} | {site['location']} | {coordinates} | {len(set(titles))} photo(s)")
+        for title in titles:
+            candidates.setdefault(title, details)
+    return candidates
+
+
+def apply_site(row, site, places):
+    row.update(site_name=site["name"], location_text=site["location_text"], country=site["country"])
+    if site["coordinates"]:
+        lat, lon = site["coordinates"]
+        match = locate(places, site["coordinates"], site["name"], "")
+        row.update(latitude=lat, longitude=lon, location_source=site["source"],
+                   place_id="", place_name="", match_method="", distance_km="")
+        row.update(match, country=site["country"])
+    elif row["location_source"].startswith("commons_"):
+        row["location_status"] = "located"
+    else:
+        row.update(latitude="", longitude="", location_source="", place_id="", place_name="",
+                   match_method="", distance_km="", location_status="needs_coordinates")
+    return row
 
 
 def plain(value):
@@ -285,6 +360,10 @@ def build_row(title, page, places):
     title_text = title.removeprefix("File:").rsplit(".", 1)[0]
     context = " ".join(meta.get(k, "") for k in ("ObjectName", "ImageDescription", "Categories"))
     row.update(locate(places, coordinates, title_text, context.replace("|", " ")))
+    countries = {normalise(p["country"]) for p in places}
+    row["location_text"] = place_text(title_text, countries)
+    if row["location_text"] and row["location_status"] == "needs_location":
+        row["location_status"] = "needs_coordinates"
     return row
 
 
@@ -294,6 +373,8 @@ def merge_manual(row, old):
         return row
     for field in ("image_quality", "notes"):
         row[field] = old.get(field, "")
+    for field in ("site_name", "location_text"):
+        row[field] = row.get(field) or old.get(field, "")
     if old.get("location_source") == "manual" or old.get("location_status") == "reviewed":
         for field in MANUAL_LOCATION_FIELDS:
             row[field] = old.get(field, "")

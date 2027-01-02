@@ -39,7 +39,10 @@ Commons file and `modified_*` the saved copy. `location_status` is:
 To add a location by hand, set `latitude`, `longitude`,
 `location_source=manual` and `location_status=reviewed`. Reruns keep manual
 locations, `image_quality` and `notes`. Reuse must follow each row's license,
-including creator credit and noting modifications.
+including creator credit and noting modifications. NoDerivatives (ND) and
+NonCommercial (NC) images are excluded because images will be cropped.
+ShareAlike (SA) images are fine with attribution; adapted copies stay under the
+same license.
 
 `data/shortlist.csv` has empty `noteworthy` and `importance` columns for later
 curation; rebuilding the shortlist keeps their values.
