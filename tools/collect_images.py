@@ -210,7 +210,8 @@ def capital_rows(page_html):
     if not parser.rows:
         raise ValueError("National capitals list table not found")
     headers = [cell["text"].strip().casefold() for cell in parser.rows[0]]
-    if len(headers) < 2 or not headers[0].startswith("capital") or not headers[1].startswith("country"):
+    if (len(headers) < 2 or headers[0] not in ("capital", "capital city", "city/town")
+            or not headers[1].startswith("country")):
         raise ValueError(f"Unexpected national capitals table headers: {headers}")
     result = []
     inherited = {}
@@ -270,6 +271,7 @@ def capital_candidates(limit=0):
             print(f"Shared image (keeping first location for review): {title}")
         else:
             candidates[title] = details
+            print(f"  {capital['name']} | {capital['country']} | {title}")
     print(f"Found {len(candidates)} distinct lead images")
     return candidates
 

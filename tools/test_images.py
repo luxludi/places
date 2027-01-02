@@ -58,7 +58,7 @@ class ImageTests(unittest.TestCase):
     def test_capitals_table(self):
         page = ('<table class="wikitable"><tr><td>other</td></tr></table>'
                 '<h2 id="List">List</h2><table class="wikitable">'
-                '<tr><th>Capital</th><th>Country</th><th>Notes</th></tr>'
+                '<tr><th>City/Town</th><th>Country/Territory</th><th>Notes</th></tr>'
                 '<tr><td><a href="/wiki/Paris">Paris</a><sup>[1]</sup></td>'
                 '<td rowspan="2"><a href="/wiki/France">France</a></td><td>Note</td></tr>'
                 '<tr><td><a href="/wiki/Lyon">Lyon</a></td><td>Another note</td></tr>'
@@ -67,7 +67,7 @@ class ImageTests(unittest.TestCase):
             {"name": "Paris", "country": "France", "article": "Paris"},
             {"name": "Lyon", "country": "France", "article": "Lyon"}])
         with self.assertRaises(ValueError):
-            capital_rows(page.replace("<th>Country</th>", "<th>Continent</th>"))
+            capital_rows(page.replace("<th>Country/Territory</th>", "<th>Continent</th>"))
 
     def test_capital_location_conflict_requires_review(self):
         capital = {"name": "Paris", "country": "France", "article": "Paris",
