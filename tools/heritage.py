@@ -15,7 +15,7 @@ class SiteTableParser(HTMLParser):
     def __init__(self, section_id=SECTION_ID):
         super().__init__()
         self.section_id = section_id
-        self.in_section = False
+        self.in_section = section_id is None
         self.done = False
         self.stack = []  # (tag, classes) for open elements inside the table
         self.rows = []
@@ -27,7 +27,7 @@ class SiteTableParser(HTMLParser):
         if self.done:
             return
         if not self.stack:
-            if attrs.get("id") == self.section_id:
+            if self.section_id is not None and attrs.get("id") == self.section_id:
                 self.in_section = True
             elif tag == "table" and self.in_section and "wikitable" in classes:
                 self.stack.append((tag, classes))

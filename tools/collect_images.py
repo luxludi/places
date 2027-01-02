@@ -28,6 +28,7 @@ API = "https://commons.wikimedia.org/w/api.php"
 WIKIPEDIA_API = "https://en.wikipedia.org/w/api.php"
 HERITAGE_PREFIX = "List_of_World_Heritage_Sites_in_"
 CAPITALS_PAGE = "List_of_national_capitals"
+LARGEST_CITIES_PAGE = "List_of_largest_cities"
 USER_AGENT = "places-collector/0.1 (https://github.com/luxludi/places)"
 DEFAULT_PAGE = "Commons:Featured_pictures/Places/Settlements"
 TARGET_HEIGHT = 640
@@ -245,6 +246,36 @@ def capital_candidates(limit=0):
     print(f"Found {len(capitals)} capital rows")
     if not capitals:
         raise ValueError("National capitals table has no capital rows")
+    return city_candidates(capitals, limit)
+
+
+def largest_city_rows(page_html):
+    parser = SiteTableParser(section_id=None)
+    parser.feed(page_html)
+    result = []
+    for cells in parser.rows:
+        if len(cells) < 3 or not cells[0]["links"]:
+            continue
+        population = "".join(cells[2]["text"].split()).replace(",", "")
+        if not population.isdigit() or int(population) < 5_000_000:
+            continue
+        name = cells[0]["links"][0]
+        country = " ".join(cells[1]["text"].split())
+        if country:
+            result.append({"name": name, "country": country, "article": name})
+    if len(result) < 50:
+        raise ValueError(f"Expected a large cities table; found only {len(result)} rows")
+    return result
+
+
+def largest_city_candidates(limit=0):
+    parsed = api(WIKIPEDIA_API, action="parse", page=LARGEST_CITIES_PAGE, prop="text", redirects=1)
+    cities = largest_city_rows(parsed["parse"]["text"])
+    print(f"Found {len(cities)} largest city rows")
+    return city_candidates(cities, limit)
+
+
+def city_candidates(capitals, limit=0):
     if limit:
         capitals = capitals[:limit]
     articles = query_pages(
@@ -276,11 +307,11 @@ def capital_candidates(limit=0):
     return candidates
 
 
-def apply_capital(row, capital, places):
+def apply_capital(row, capital, places, source_page=CAPITALS_PAGE):
     row.update(site_name=capital["name"], location_text=capital["location_text"],
                place_article="https://en.wikipedia.org/wiki/" + urllib.parse.quote(
                    capital["article"].replace(" ", "_"), safe="()_,"),
-               discovery_page="https://en.wikipedia.org/wiki/" + CAPITALS_PAGE,
+               discovery_page="https://en.wikipedia.org/wiki/" + source_page,
                country=capital["country"])
     coordinates = capital["coordinates"]
     if coordinates:
@@ -500,9 +531,11 @@ def main():
     args = parser.parse_args()
 
     sites = {}
-    capitals_mode = args.page.replace(" ", "_") == CAPITALS_PAGE
-    if capitals_mode:
-        sites = capital_candidates(args.limit)
+    page_name = args.page.replace(" ", "_")
+    city_mode = page_name in (CAPITALS_PAGE, LARGEST_CITIES_PAGE)
+    if city_mode:
+        sites = (capital_candidates(args.limit) if page_name == CAPITALS_PAGE
+                 else largest_city_candidates(args.limit))
         titles = list(sites)
     elif args.page.startswith(HERITAGE_PREFIX):
         sites = site_candidates(args.page, args.limit)
@@ -524,7 +557,7 @@ def main():
     failures = []
     for number, (title, page) in enumerate(file_metadata(titles).items(), 1):
         try:
-            if capitals_mode and title in rows:
+            if city_mode and title in rows:
                 print(f"Already collected: {title}")
                 continue
             if "imageinfo" not in page:
@@ -535,14 +568,14 @@ def main():
             if not usable_license(row["license"]):
                 print(f"SKIPPED {title}: licence '{row['license']}'")
                 continue
-            if capitals_mode and not (row["creator"] or row["attribution"]):
+            if city_mode and not (row["creator"] or row["attribution"]):
                 print(f"SKIPPED {title}: no creator or attribution")
                 continue
             if info["height"] < MINIMUM_HEIGHT:
                 print(f"SKIPPED {title}: only {info['height']} high")
                 continue
             if title in sites:
-                row = (apply_capital(row, sites[title], places) if capitals_mode
+                row = (apply_capital(row, sites[title], places, page_name) if city_mode
                        else apply_site(row, sites[title], places))
             row = merge_manual(row, rows.get(title))
             name = local_name(title)
