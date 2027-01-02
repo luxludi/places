@@ -12,8 +12,9 @@ PHOTO_SUFFIXES = (".jpg", ".jpeg", ".png", ".tif", ".tiff")
 class SiteTableParser(HTMLParser):
     """Collect the cells of the first wikitable after the section heading."""
 
-    def __init__(self):
+    def __init__(self, section_id=SECTION_ID):
         super().__init__()
+        self.section_id = section_id
         self.in_section = False
         self.done = False
         self.stack = []  # (tag, classes) for open elements inside the table
@@ -26,7 +27,7 @@ class SiteTableParser(HTMLParser):
         if self.done:
             return
         if not self.stack:
-            if attrs.get("id") == SECTION_ID:
+            if attrs.get("id") == self.section_id:
                 self.in_section = True
             elif tag == "table" and self.in_section and "wikitable" in classes:
                 self.stack.append((tag, classes))
@@ -35,7 +36,8 @@ class SiteTableParser(HTMLParser):
         if not nested and tag == "tr":
             self.rows.append([])
         elif not nested and tag in ("td", "th") and self.rows:
-            self.cell = {"text": "", "links": [], "files": [], "geo": ""}
+            self.cell = {"text": "", "links": [], "files": [], "geo": "",
+                         "rowspan": int(attrs.get("rowspan") or 1)}
             self.rows[-1].append(self.cell)
         elif tag == "a" and self.cell is not None:
             href = urllib.parse.unquote(attrs.get("href") or "")

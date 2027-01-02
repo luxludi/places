@@ -3,8 +3,8 @@ import unittest
 from pathlib import Path
 
 from build_shortlist import keep_curated
-from collect_images import (gallery_titles, locate, merge_manual, normalise, place_text,
-                            usable_license)
+from collect_images import (apply_capital, capital_rows, gallery_titles, locate, merge_manual,
+                            normalise, place_text, usable_license)
 from heritage import parse_sites
 
 
@@ -54,6 +54,32 @@ class ImageTests(unittest.TestCase):
         self.assertEqual(parse_sites(page), [{
             "name": "Kizhi Pogost", "article": "Kizhi Pogost", "image": "File:Kizhi.jpg",
             "location": "Karelia", "coordinates": (62.07, 35.22)}])
+
+    def test_capitals_table(self):
+        page = ('<table class="wikitable"><tr><td>other</td></tr></table>'
+                '<h2 id="List">List</h2><table class="wikitable">'
+                '<tr><th>City/Town</th><th>Country/Territory</th><th>Notes</th></tr>'
+                '<tr><td><a href="/wiki/Paris">Paris</a><sup>[1]</sup></td>'
+                '<td rowspan="2"><a href="/wiki/France">France</a></td><td>Note</td></tr>'
+                '<tr><td><a href="/wiki/Lyon">Lyon</a></td><td>Another note</td></tr>'
+                '</table><table class="wikitable"><tr><td>not included</td></tr></table>')
+        self.assertEqual(capital_rows(page), [
+            {"name": "Paris", "country": "France", "article": "Paris"},
+            {"name": "Lyon", "country": "France", "article": "Lyon"}])
+        with self.assertRaises(ValueError):
+            capital_rows(page.replace("<th>Country/Territory</th>", "<th>Continent</th>"))
+
+    def test_capital_location_conflict_requires_review(self):
+        capital = {"name": "Paris", "country": "France", "article": "Paris",
+                   "location_text": "Paris, France", "coordinates": (48.85, 2.35),
+                   "source": "wikipedia_article_coordinates"}
+        row = {"latitude": 10, "longitude": 10, "location_source": "commons_file_coordinates"}
+        result = apply_capital(row, capital, PLACES)
+        self.assertEqual(result["location_status"], "needs_review")
+        self.assertEqual(result["place_name"], "Paris")
+        self.assertIn("Commons coordinates", result["notes"])
+        capital["coordinates"] = None
+        self.assertEqual(apply_capital(row, capital, PLACES)["location_status"], "needs_coordinates")
 
     def test_rerun_keeps_manual_values(self):
         row = merge_manual({"latitude": 1, "image_quality": ""},

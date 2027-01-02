@@ -21,12 +21,13 @@ import urllib.request
 from html.parser import HTMLParser
 from pathlib import Path
 
-from heritage import is_photo, parse_sites
+from heritage import SiteTableParser, is_photo, parse_sites
 
 ROOT = Path(__file__).resolve().parent.parent
 API = "https://commons.wikimedia.org/w/api.php"
 WIKIPEDIA_API = "https://en.wikipedia.org/w/api.php"
 HERITAGE_PREFIX = "List_of_World_Heritage_Sites_in_"
+CAPITALS_PAGE = "List_of_national_capitals"
 USER_AGENT = "places-collector/0.1 (https://github.com/luxludi/places)"
 DEFAULT_PAGE = "Commons:Featured_pictures/Places/Settlements"
 TARGET_HEIGHT = 640
@@ -41,7 +42,7 @@ FIELDS = [
     "place_name", "country", "match_method", "distance_km", "location_status",
     "original_width", "original_height", "original_bytes", "modified_width",
     "modified_height", "modified_bytes", "image_quality", "notes", "site_name",
-    "location_text",
+    "location_text", "place_article", "discovery_page",
 ]
 MANUAL_LOCATION_FIELDS = (
     "latitude", "longitude", "location_source", "place_id", "place_name",
@@ -201,6 +202,103 @@ def site_candidates(page, limit=0):
         for title in titles:
             candidates.setdefault(title, details)
     return candidates
+
+
+def capital_rows(page_html):
+    parser = SiteTableParser(section_id="List")
+    parser.feed(page_html)
+    if not parser.rows:
+        raise ValueError("National capitals list table not found")
+    headers = [cell["text"].strip().casefold() for cell in parser.rows[0]]
+    if (len(headers) < 2 or headers[0] not in ("capital", "capital city", "city/town")
+            or not headers[1].startswith("country")):
+        raise ValueError(f"Unexpected national capitals table headers: {headers}")
+    result = []
+    inherited = {}
+    for raw_cells in parser.rows[1:]:
+        cells = []
+        index = 0
+        while raw_cells or index in inherited:
+            if index in inherited:
+                cell, remaining = inherited[index]
+                if remaining == 1:
+                    del inherited[index]
+                else:
+                    inherited[index] = (cell, remaining - 1)
+            else:
+                cell = raw_cells.pop(0)
+                if cell["rowspan"] > 1:
+                    inherited[index] = (cell, cell["rowspan"] - 1)
+            cells.append(cell)
+            index += 1
+        if len(cells) < 2 or not cells[0]["links"]:
+            continue
+        name = cells[0]["links"][0]
+        country = " ".join(cells[1]["text"].split())
+        result.append({"name": name, "country": country, "article": cells[0]["links"][0]})
+    return result
+
+
+def capital_candidates(limit=0):
+    parsed = api(WIKIPEDIA_API, action="parse", page=CAPITALS_PAGE, prop="text", redirects=1)
+    capitals = capital_rows(parsed["parse"]["text"])
+    print(f"Found {len(capitals)} capital rows")
+    if not capitals:
+        raise ValueError("National capitals table has no capital rows")
+    if limit:
+        capitals = capitals[:limit]
+    articles = query_pages(
+        list(dict.fromkeys(capital["article"] for capital in capitals)), WIKIPEDIA_API,
+        prop="coordinates|pageimages", piprop="name", pilimit="max", colimit="max",
+        coprimary="primary",
+    )
+    candidates = {}
+    for capital in capitals:
+        article = articles.get(capital["article"], {})
+        lead = article.get("pageimage", "").replace("_", " ")
+        if not lead or not is_photo(lead):
+            print(f"No suitable lead image: {capital['name']}, {capital['country']}")
+            continue
+        point = next(iter(article.get("coordinates", [])), None)
+        details = {
+            **capital,
+            "coordinates": (point["lat"], point["lon"]) if point else None,
+            "source": "wikipedia_article_coordinates",
+            "location_text": f"{capital['name']}, {capital['country']}",
+        }
+        title = f"File:{lead}"
+        if title in candidates:
+            print(f"Shared image (keeping first location for review): {title}")
+        else:
+            candidates[title] = details
+            print(f"  {capital['name']} | {capital['country']} | {title}")
+    print(f"Found {len(candidates)} distinct lead images")
+    return candidates
+
+
+def apply_capital(row, capital, places):
+    row.update(site_name=capital["name"], location_text=capital["location_text"],
+               place_article="https://en.wikipedia.org/wiki/" + urllib.parse.quote(
+                   capital["article"].replace(" ", "_"), safe="()_,"),
+               discovery_page="https://en.wikipedia.org/wiki/" + CAPITALS_PAGE,
+               country=capital["country"])
+    coordinates = capital["coordinates"]
+    if coordinates:
+        lat, lon = coordinates
+        file_coordinates = None
+        if row["location_source"].startswith("commons_") and row["latitude"] != "" and row["longitude"] != "":
+            file_coordinates = (float(row["latitude"]), float(row["longitude"]))
+        conflict = file_coordinates and distance_km(lat, lon, *file_coordinates) > 30
+        row.update(latitude=lat, longitude=lon, location_source=capital["source"],
+                   place_id="", place_name="", match_method="", distance_km="")
+        row.update(locate(places, coordinates, capital["name"], ""), country=capital["country"])
+        if conflict:
+            row["location_status"] = "needs_review"
+            row["notes"] = "Commons coordinates differ from the capital article by over 30 km."
+    else:
+        row.update(latitude="", longitude="", location_source="", place_id="", place_name="",
+                   match_method="", distance_km="", location_status="needs_coordinates")
+    return row
 
 
 def apply_site(row, site, places):
@@ -402,7 +500,11 @@ def main():
     args = parser.parse_args()
 
     sites = {}
-    if args.page.startswith(HERITAGE_PREFIX):
+    capitals_mode = args.page.replace(" ", "_") == CAPITALS_PAGE
+    if capitals_mode:
+        sites = capital_candidates(args.limit)
+        titles = list(sites)
+    elif args.page.startswith(HERITAGE_PREFIX):
         sites = site_candidates(args.page, args.limit)
         titles = list(sites)
     else:
@@ -422,6 +524,9 @@ def main():
     failures = []
     for number, (title, page) in enumerate(file_metadata(titles).items(), 1):
         try:
+            if capitals_mode and title in rows:
+                print(f"Already collected: {title}")
+                continue
             if "imageinfo" not in page:
                 print(f"SKIPPED {title}: not on Commons (likely non-free)")
                 continue
@@ -430,11 +535,15 @@ def main():
             if not usable_license(row["license"]):
                 print(f"SKIPPED {title}: licence '{row['license']}'")
                 continue
+            if capitals_mode and not (row["creator"] or row["attribution"]):
+                print(f"SKIPPED {title}: no creator or attribution")
+                continue
             if info["height"] < MINIMUM_HEIGHT:
                 print(f"SKIPPED {title}: only {info['height']} high")
                 continue
             if title in sites:
-                row = apply_site(row, sites[title], places)
+                row = (apply_capital(row, sites[title], places) if capitals_mode
+                       else apply_site(row, sites[title], places))
             row = merge_manual(row, rows.get(title))
             name = local_name(title)
             destination = folder / name
