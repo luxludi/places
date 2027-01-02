@@ -12,6 +12,10 @@ button:hover { background: #385363; }
 button:focus-visible, a:focus-visible { outline: 2px solid #ffe39b; outline-offset: 3px; }
 button:disabled { opacity: .5; cursor: default; }
 button[aria-pressed="true"] { border-color: #ffe39b; background: #546346; }
+.filter { margin: .6rem 1.5rem; display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.filter[hidden] { display: none; }
+select { padding: .5rem; background: #263b48; color: white; border: 1px solid #53707d; border-radius: .3rem; }
+select:focus-visible { outline: 2px solid #ffe39b; outline-offset: 3px; }
 #message { margin: .6rem 1.5rem; color: #ffd48b; }
 main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(350px, 42%); gap: 1rem; padding: 0 1.5rem; }
 main[hidden] { display: none; }
@@ -35,5 +39,5 @@ textarea { display: block; width: 100%; margin-top: .7rem; padding: .6rem; backg
 @media (max-width: 850px) {
   main { display: flex; flex-direction: column; padding: 0 .7rem; }
   header { padding: 1rem .7rem; }
-  #message, .export { margin-left: .7rem; margin-right: .7rem; }
+  #message, .export, .filter { margin-left: .7rem; margin-right: .7rem; }
 }

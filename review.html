@@ -14,6 +14,16 @@
     <a href="./">Back to globe</a>
   </header>
   <p id="message" role="status" aria-live="polite">Loading images…</p>
+  <div class="filter">
+    <label for="category">Images to review</label>
+    <select id="category">
+      <option value="all">All images</option>
+      <option value="capital">Capitals</option>
+      <option value="other">Not identified as capitals</option>
+    </select>
+    <span class="hint">Based on the capitals list or a matched capital in the places data. The list includes territories and some former capitals; matches may need review.</span>
+  </div>
+  <p id="empty" class="filter" role="status" hidden>No images in this selection.</p>
   <main id="review" hidden>
     <section class="current" aria-labelledby="image-title">
       <div class="topline">
@@ -37,7 +47,7 @@
     <aside aria-labelledby="nearby-title">
       <h2 id="nearby-title">Nearby images</h2>
       <p id="counts"></p>
-      <p class="hint">Nearest 8, connected to the current place. Lines are schematic; distances are approximate. Rejected images are excluded.</p>
+      <p class="hint">Nearest 8 across all categories. Colored lines point in the approximate geographic direction (north is up); matching colors outline the photos. Distances are approximate, not to scale. Rejected images are excluded.</p>
       <svg id="diagram" viewBox="0 0 480 580" role="img" aria-label="Diagram of nearest images and their distances"></svg>
       <p id="nearby-message" class="hint"></p>
     </aside>
