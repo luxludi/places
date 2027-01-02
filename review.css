@@ -1,0 +1,39 @@
+:root { color-scheme: dark; font-family: system-ui, sans-serif; background: #101923; color: #eef4f7; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+header { display: flex; justify-content: space-between; gap: 1rem; align-items: center; padding: 1rem 1.5rem; border-bottom: 1px solid #30404c; }
+h1 { margin: 0; font-size: 1.4rem; }
+h2 { font-size: 1.1rem; margin: 0; }
+h3 { margin: 1.5rem 0 .6rem; }
+header p, .hint { margin: .4rem 0 0; color: #b6cad2; font-size: .85rem; }
+a { color: #90d8ee; }
+button { padding: .5rem .75rem; background: #263b48; color: white; border: 1px solid #53707d; border-radius: .3rem; cursor: pointer; }
+button:hover { background: #385363; }
+button:focus-visible, a:focus-visible { outline: 2px solid #ffe39b; outline-offset: 3px; }
+button:disabled { opacity: .5; cursor: default; }
+button[aria-pressed="true"] { border-color: #ffe39b; background: #546346; }
+#message { margin: .6rem 1.5rem; color: #ffd48b; }
+main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(350px, 42%); gap: 1rem; padding: 0 1.5rem; }
+main[hidden] { display: none; }
+.current, aside, .export { min-width: 0; padding: 1rem; background: #1b2b35; border: 1px solid #30404c; border-radius: .4rem; }
+.topline, .navigation, .rating { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; }
+.topline { justify-content: space-between; margin-bottom: .8rem; }
+.image-frame { display: flex; justify-content: center; align-items: center; min-height: 220px; background: #0c151c; }
+#image { display: block; max-width: 100%; max-height: 70vh; object-fit: contain; }
+.rating { margin-top: 1rem; }
+#rating-buttons { display: flex; gap: .4rem; flex-wrap: wrap; }
+.navigation { margin-top: .8rem; }
+dl { display: grid; grid-template-columns: minmax(100px, 165px) minmax(0, 1fr); gap: .4rem 1rem; margin: 0; font-size: .85rem; }
+dt { color: #b6cad2; }
+dd { margin: 0; overflow-wrap: anywhere; }
+aside p { margin-bottom: .5rem; }
+#diagram { display: block; width: 100%; max-height: 650px; margin-top: .5rem; }
+.export { margin: 1rem 1.5rem; }
+.export p { font-size: .9rem; color: #b6cad2; }
+textarea { display: block; width: 100%; margin-top: .7rem; padding: .6rem; background: #101923; color: #eef4f7; border: 1px solid #53707d; font: .8rem ui-monospace, monospace; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+@media (max-width: 850px) {
+  main { display: flex; flex-direction: column; padding: 0 .7rem; }
+  header { padding: 1rem .7rem; }
+  #message, .export { margin-left: .7rem; margin-right: .7rem; }
+}

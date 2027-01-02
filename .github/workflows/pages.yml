@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_run:
+    workflows: [Collect images]
+    types: [completed]
 
 permissions:
   contents: read
@@ -16,6 +19,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository)
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -23,13 +27,24 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+      - name: Check out images for review
+        uses: actions/checkout@v4
+        with:
+          ref: image-review
+          path: _review
+          sparse-checkout: |
+            data/images.csv
+            images
+          sparse-checkout-cone-mode: false
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Prepare site
         run: |
           mkdir _site
-          cp index.html app.js style.css _site/
+          cp index.html app.js style.css review.html review.js review.css _site/
           cp -R data vendor _site/
+          cp _review/data/images.csv _site/data/
+          cp -R _review/images _site/
       - name: Upload site
         uses: actions/upload-pages-artifact@v3
         with:

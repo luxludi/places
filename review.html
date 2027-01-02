@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Places — image review</title>
+  <link rel="stylesheet" href="review.css">
+  <script defer src="vendor/d3.min.js"></script>
+  <script defer src="review.js"></script>
+</head>
+<body>
+  <header>
+    <div><h1>Image review</h1><p>Score the images for the places collection.</p></div>
+    <a href="./">Back to globe</a>
+  </header>
+  <p id="message" role="status" aria-live="polite">Loading images…</p>
+  <main id="review" hidden>
+    <section class="current" aria-labelledby="image-title">
+      <div class="topline">
+        <h2 id="image-title"></h2>
+        <span id="progress"></span>
+      </div>
+      <div class="image-frame"><img id="image" alt=""></div>
+      <div class="rating">
+        <span>Rate:</span>
+        <div id="rating-buttons" aria-label="Image quality"></div>
+      </div>
+      <p class="hint">Press 0 to reject, or 1–5 for quality (5 is highest). A score advances to the next image.</p>
+      <div class="navigation">
+        <button id="previous" type="button">Previous</button>
+        <button id="next" type="button">Next / skip</button>
+        <span id="current-score"></span>
+      </div>
+      <h3>Image information</h3>
+      <dl id="metadata"></dl>
+    </section>
+    <aside aria-labelledby="nearby-title">
+      <h2 id="nearby-title">Nearby images</h2>
+      <p id="counts"></p>
+      <p class="hint">Nearest 8, connected to the current place. Lines are schematic; distances are approximate. Rejected images are excluded.</p>
+      <svg id="diagram" viewBox="0 0 480 580" role="img" aria-label="Diagram of nearest images and their distances"></svg>
+      <p id="nearby-message" class="hint"></p>
+    </aside>
+  </main>
+  <section class="export" aria-labelledby="export-title">
+    <h2 id="export-title">Your scores</h2>
+    <p>Saved in this browser on this device. Copy this text and paste it into the chat to submit your ratings.</p>
+    <button id="copy" type="button">Copy scores</button>
+    <label for="results" class="sr-only">Scores to copy</label>
+    <textarea id="results" rows="8" readonly spellcheck="false"></textarea>
+  </section>
+</body>
+</html>
